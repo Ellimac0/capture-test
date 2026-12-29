@@ -14,8 +14,9 @@ label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{wi
 #schema p b{display:inline;margin:0}
 .filme #schema{display:none}
 .filme{overflow:hidden}.filme #v{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0;z-index:5}
-.filme #guide{position:fixed;left:50%;top:50%;z-index:6;width:min(86vmin,560px);min-height:0;padding:14px;font-size:30px;text-align:center;background:#16121fd9;border-radius:14px;transform:translate(-50%,-50%) rotate(var(--r,0deg)) translateY(-24vmin)}
-#jauge{display:none}.filme #jauge{display:block;position:fixed;z-index:6;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(88vw,360px);background:#16121fd9;border-radius:14px;padding:6px}
+.filme #guide{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));z-index:7;width:min(92vw,560px);min-height:0;padding:9px;font-size:25px;text-align:center;background:#16121fd9;border-radius:14px;transform:translateX(-50%)}
+#jauge{display:none}#fant{position:fixed;pointer-events:none;z-index:4;opacity:.55}.filme #fant{z-index:6}
+.filme #jauge{display:block;position:fixed;z-index:6;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);width:190px;background:#16121fd9;border-radius:14px;padding:6px}
 .filme #rec{position:fixed;z-index:7;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:200px;margin:0}
 </style></head><body>
 <h1>Capture caméra et capteurs</h1>
@@ -23,13 +24,15 @@ label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{wi
 <label style="margin:0 0 10px">Prise<select id="prise"><option value="3-paume-haut">3. À plat, paume en haut</option><option value="4-paume-bas">4. À plat, paume en bas</option><option value="5-quelqu-un-filme">5. Avant-bras vertical, quelqu'un filme</option></select></label>
 <div id="schema"></div>
 <video id="v" playsinline muted autoplay></video>
+<canvas id="fant" hidden></canvas>
 <div id="guide">Autorise les capteurs et la caméra</div>
 <div id="jauge"></div>
 <p id="cadre" style="margin:0;font-size:16px;text-align:center">Tiens le téléphone <b>à l'horizontale</b> avant de filmer. La main <b>et le coude</b> doivent être dans l'image.</p>
 <button id="go">Autoriser</button><button id="rec" hidden>Filmer</button><button id="save" hidden>Enregistrer le fichier</button>
 <div id="etat" role="status">Rien n'est envoyé : tout reste sur ce téléphone.</div>
 <label id="lc" hidden>Caméra<select id="cam"></select></label>
-<label>Lampe du téléphone<select id="lampe"><option value="auto">Automatique : mesure seulement, s'il fait sombre</option><option value="non">Toujours éteinte</option><option value="oui">Toujours allumée</option></select></label>
+<label>Lampe du téléphone<select id="lampe"><option value="auto">Automatique : mesure seulement, s'il fait sombre</option><option value="non" selected>Toujours éteinte</option><option value="oui">Toujours allumée</option></select></label>
+<label>Bras filmé<select id="bras"><option value="gauche">Gauche</option><option value="droit">Droit</option></select></label>
 <label>Zone<select id="zone"><option>avant-bras</option><option>mollet</option><option>cuisse</option><option>autre</option></select></label>
 <label>Lumière<select id="lum"><option value="lampe-fixe">Lampe fixe, posée sur le côté</option><option value="fenetre" selected>Fenêtre</option><option value="plafonnier">Plafonnier</option><option value="lampe-telephone">Lampe du téléphone</option><option value="dehors">Dehors, à l'ombre</option></select></label>
 <label>Tour mesuré au ruban, en cm, et à quel endroit<input id="tour" placeholder="facultatif"></label>
@@ -55,9 +58,9 @@ const AIDE={1:'Coude plié, avant-bras posé sur la tranche, écarté de 30 cm d
 const nPrise=()=>+document.getElementById('prise').value[0];
 const peau=()=>document.getElementById('mode').value==='peau';
 const schemaPeau=()=>cadre(250,`<rect x="10" y="8" width="320" height="234" rx="6" fill="#e4dfee"/>`+li('M150 236V84',PEAU,62)+`<rect x="122" y="28" width="56" height="52" rx="16" fill="${PEAU}"/>`+[210,150,90].map((y,i)=>[-19,0,19].map(d=>`<circle cx="${150+d}" cy="${y}" r="7" fill="#fff" stroke="${P}" stroke-width="3"/>`).join('')+tx(98,y+5,['coude','milieu','poignet'][i],SOMBRE,'end')).join('')+`<circle cx="286" cy="150" r="15" fill="#ffd45e" stroke="${SOMBRE}"/>`+li('M264 150H214','#c99400',3,'stroke-dasharray="6 6"')+tx(286,186,'lampe')+tx(286,203,'fixe'));
-function schema(){const n=nPrise();if(peau()){document.getElementById('cadre').innerHTML='Téléphone <b>à la verticale</b>, à <b>20 cm</b> de la peau. Si l\'image est floue, recule à 25 cm.';
+function schema(){const n=nPrise();if(peau()){document.getElementById('cadre').innerHTML='Téléphone <b>à la verticale</b>, à <b>20 cm</b> de la peau. Si l\'image est floue, recule à 25 cm. Cale ton bras sur le <b>fantôme</b> et vise la zone <b>verte vive</b>.';
  document.getElementById('schema').innerHTML='<b>Neuf points, vus de dessus</b>'+schemaPeau()+'<p>Juste après la vidéo 1, <b>sans bouger le bras</b>. Trois passages : côté gauche, dessus, côté droit. À chaque point, arrête-toi : la photo part toute seule quand le téléphone est immobile.</p><p>Pose la lampe sur la table, ne la tiens pas.</p>';return}
- document.getElementById('cadre').innerHTML='Tiens le téléphone <b>à la verticale</b> avant de toucher « Filmer ». La main <b>et le coude</b> doivent rester dans l\'image.';document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
+ document.getElementById('cadre').innerHTML='Tiens le téléphone <b>à la verticale</b> avant de toucher « Filmer ». Cale ton bras sur le <b>fantôme</b>, main et coude compris.';document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
 document.getElementById('prise').onchange=schema;schema();
 document.getElementById('mode').onchange=async()=>{schema();if(peau())$('lum').value='lampe-fixe';if(flux)await camera($('cam').value).then(etatCamera).catch(x=>dire('Caméra refusée : '+x.message))};
 const $=i=>document.getElementById(i),r3=o=>o?[o.x,o.y,o.z]:null;
@@ -89,7 +92,7 @@ $('go').onclick=async()=>{try{
  await camera();
  // la camera simple evite un changement d'objectif pendant la prise
  const simple=[...$('cam').options].find(o=>/^(caméra arrière|back camera)$/i.test(o.text.trim()));if(simple&&!simple.selected)await camera(simple.value);
- $('go').hidden=true;$('rec').hidden=false;$('guide').textContent='Prêt';
+ $('go').hidden=true;$('rec').hidden=false;$('fant').hidden=false;requestAnimationFrame(boucleFantome);$('guide').textContent='Prêt';
  setTimeout(()=>hz?etatCamera():dire('Aucune mesure reçue des capteurs. Ne filme pas encore.'),1800)
  }catch(x){dire('Problème : '+x.message)}};
 function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureTime??null,m.expectedDisplayTime,m.width,m.height]);$('v').requestVideoFrameCallback(image)}
@@ -100,7 +103,7 @@ async function torche(on){const p=flux.getVideoTracks()[0];if(!p.getCapabilities
    Prises 3 et 4 : angle lateral du telephone autour de son grand axe, tire de la gravite. 0 = au-dessus du bras, negatif = a gauche.
    Prise 5 : angle parcouru autour de la verticale, tire du gyroscope. Suppose le bras immobile. */
 const REGLAGES={tolerance:4,rapide:40,lent:60,tour:350,vitesseMax:60,immobile:1500,attente:9000,dureeMax:60000,
- peau:{angles:[-35,0,35],toleranceAngle:15,deplacement:1800,calme:8,calmeMs:350,attente:8000}}; // provisoires
+ peau:{angles:[-35,0,35],toleranceAngle:15,deplacement:1800,calme:5,calmeMs:450,attente:8000}}; // provisoires
 const planPeau=()=>{const o=['poignet','milieu','coude'];return[{t:'Ne bouge plus',ms:REGLAGES.immobile},
  ...REGLAGES.peau.angles.flatMap((a,i)=>(i%2?[...o].reverse():o).map((q,k)=>({t:q[0].toUpperCase()+q.slice(1),cible:a,photo:q,dit:(k?'':['Côté gauche. ','Dessus. ','Côté droit. '][i])+q}))),{t:'Ne bouge plus',ms:800}]};
 const plan=()=>peau()?planPeau():nPrise()===5?
@@ -114,6 +117,35 @@ addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity,a=e.a
  if(w&&w.alpha!=null){vitesse=Math.hypot(w.alpha,w.beta,w.gamma);
   // iOS range les axes x, y, z dans alpha, beta, gamma ; la norme les range en z, x, y
   const [wx,wy,wz]=apple?[w.alpha,w.beta,w.gamma]:[w.beta,w.gamma,w.alpha];if(etapes[iE]?.tour)tour+=(wx*x+wy*y+wz*z)/n*dt}});
+/* Fantome 3D : un avant-bras type, dessine la ou le bras doit apparaitre. Il suit l'angle du telephone.
+   Il ne detecte pas le bras et ne mesure rien. Unites : cm. z va de la main (negatif) au coude (positif), 0 au pli du poignet. */
+const ANNEAUX=[[-9.5,8.2,2.4],[-7,8.4,2.8],[-4,7.8,3.1],[-1.5,6.2,3.5],[0,5.7,3.9],[3,6,4.5],[6,6.8,5.3],[9,7.9,6.2],[13,8.7,7.1],[17,8.9,7.3],[21,8.7,7.2],[25,8.8,7.5],[34,9.3,8.5]];
+const ZONES={z:{poignet:3.5,milieu:11.5,coude:19.5},demiZ:4,phi:{'-35':-52,'0':0,'35':52},demiPhi:26};
+const F_VUE=.72; // focale sur grand cote de l'image, valeur courante, provisoire
+function tube(l,n,m,c0=[0,0],c1=[0,0]){const q=[];for(let i=0;i<=m;i++){const u=i/m,z=l[0][0]+(l.at(-1)[0]-l[0][0])*u;let k=0;while(k<l.length-2&&z>l[k+1][0])k++;const v=(z-l[k][0])/(l[k+1][0]-l[k][0]),w=l[k][1]+(l[k+1][1]-l[k][1])*v,d=l[k][2]+(l[k+1][2]-l[k][2])*v;
+  q.push(Array.from({length:n},(_,a)=>{const p=a/n*2*Math.PI;return[c0[0]+(c1[0]-c0[0])*u+w/2*Math.sin(p),c0[1]+(c1[1]-c0[1])*u+d/2*Math.cos(p),z,p*180/Math.PI]}))}
+ const f=[];for(let i=0;i<m;i++)for(let a=0;a<n;a++){const b=(a+1)%n;f.push([q[i][a],q[i][b],q[i+1][b],q[i+1][a]])}f.push(q[0].slice().reverse());return f}
+function modele(pouce){const f=tube(ANNEAUX,28,44).map(q=>({q,peau:1})),d=(l,c0,c1)=>tube(l,10,5,c0,c1).forEach(q=>f.push({q}));
+ [[-3.1,-15.8],[-1.05,-17.6],[1.05,-17],[3.1,-14.6]].forEach(([x,z])=>d([[z,1.2,1.1],[z+1,1.6,1.4],[-9,1.9,1.8]],[-x*pouce*1.12*-1,0],[-x*pouce*-1,0]));
+ d([[-10.5,1.5,1.4],[-8.5,2.1,1.7],[-2,3.2,2.4]],[pouce*8,.3],[pouce*2.6,.2]);return f}
+const MOD={};let zonesFaites=new Set();
+function dessine(x,W,H,o){const f=o.f??F_VUE*Math.max(W,H),th=o.angle*Math.PI/180,C=Math.cos(th),S=Math.sin(th),l=[];
+ for(const {q,peau:p} of (MOD[o.pouce]??=modele(o.pouce))){const v=q.map(([a,b,z])=>[a*C-b*S,z-o.zc,o.R-(a*S+b*C)]);if(v.some(k=>k[2]<2))continue;
+  const e=v.map(k=>[W/2+f*k[0]/k[2],H/2+f*k[1]/k[2]]);let A=0;for(let i=0;i<e.length;i++){const m=e[(i+1)%e.length];A+=e[i][0]*m[1]-m[0]*e[i][1]}if(A<=0)continue;
+  const u=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]],w=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]],n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],L=Math.hypot(...n)||1;
+  let c=[170,215,255];if(p&&o.zones){const z=(q[0][2]+q[2][2])/2,ph=((q[0][3]+180/28+180)%360)-180;for(const [id,zz,pp] of o.zones)if(Math.abs(z-zz)<ZONES.demiZ-.15&&Math.abs(ph-pp)<ZONES.demiPhi-1)c=id===o.active?[40,255,110]:zonesFaites.has(id)?[120,140,165]:[20,170,85]}
+  l.push([v.reduce((t,k)=>t+k[2],0)/v.length,e,c,.35+.65*Math.abs(n[2]/L)])}
+ l.sort((a,b)=>b[0]-a[0]);for(const [,e,c,k] of l){x.beginPath();e.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.fillStyle=x.strokeStyle=`rgb(${c.map(v=>v*k|0)})`;x.lineWidth=.7;x.fill();x.stroke()}}
+const listeZones=()=>REGLAGES.peau.angles.flatMap(a=>['poignet','milieu','coude'].map(p=>[p+a,ZONES.z[p],ZONES.phi[a]]));
+let tFant=0;
+function boucleFantome(n){requestAnimationFrame(boucleFantome);if(n-tFant<50)return;tFant=n;const v=$('v'),c=$('fant'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+ const b=v.getBoundingClientRect(),k=Math.min(b.width/vw,b.height/vh),w=vw*k,h=vh*k;Object.assign(c.style,{left:b.left+(b.width-w)/2+'px',top:b.top+(b.height-h)/2+'px',width:w+'px',height:h+'px'});
+ const H=640,W=Math.round(H*vw/vh);if(c.width!==W||c.height!==H){c.width=W;c.height=H}const x=c.getContext('2d');x.clearRect(0,0,W,H);
+ const pr=nPrise(),pouce=(pr===4?1:-1)*($('bras').value==='droit'?-1:1),e=etapes[iE],p=peau(),cible=e?.photo?e:p?{photo:'poignet',cible:REGLAGES.peau.angles[0]}:null,a=pr===5&&!p?tour:angle;
+ if(!p){dessine(x,W,H,{pouce,angle:a,R:42,zc:4});return}
+ const zones=listeZones(),id=cible.photo+cible.cible;dessine(x,W,H,{pouce,angle:a,R:23,zc:ZONES.z[cible.photo],zones,active:id});
+ // carte des neuf zones, en petit
+ const m=boucleFantome.m??=Object.assign(document.createElement('canvas'),{width:150,height:290}),y=m.getContext('2d');y.fillStyle='#16121f';y.fillRect(0,0,150,290);dessine(y,150,290,{pouce,angle:cible.cible,R:60,zc:5,f:370,zones,active:id});x.drawImage(m,W-96,8,88,170)}
 function jauge(e){const P=(d,q)=>[150+q*Math.sin(d*Math.PI/180),138-q*Math.cos(d*Math.PI/180)].map(v=>v.toFixed(1)).join(' ');
  const T=(x,y,t,f,c='#f5f2fb')=>`<text x="${x}" y="${y}" fill="${c}" font-size="${f}" font-weight="700" text-anchor="middle">${t}</text>`;let c;
  if(e.tour){const p=Math.min(1,Math.abs(tour)/e.tour),L=2*Math.PI*58;c=`<g fill="none" stroke-width="12"><circle cx="150" cy="76" r="58" stroke="#4a4060"/><circle cx="150" cy="76" r="58" stroke="#7fe0a8" stroke-dasharray="${p*L} ${L}" transform="rotate(-90 150 76)"/></g>`+T(150,86,Math.round(Math.abs(tour))+'°',30)}
@@ -125,7 +157,7 @@ async function photo(e,L){e.photoEnCours=1;const v=$('v'),W=v.videoWidth,H=v.vid
  for(let i=0;i<3;i++){const c=toiles[best===0?1:0]??=document.createElement('canvas'),k=best===0?1:0;c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0);const q=qualite(x,W,H);
   if(best===null||q.nettete>e.q.nettete){best=k;e.q=q}else if(best===null)best=k;await new Promise(f=>setTimeout(f,90))}
  const nom=`photo_${String(L.photos.length+1).padStart(2,'0')}_${e.photo}_${e.cible<0?'gauche':e.cible>0?'droite':'dessus'}.jpg`,t=performance.now(),a=angle;
- const b=await new Promise(f=>toiles[best].toBlob(f,'image/jpeg',.95));L.photos.push({nom,temps_ms:t-L.start,angle:a,largeur:W,hauteur:H,...e.q});L.fichiers.push([nom,b]);e.fait=1}
+ const b=await new Promise(f=>toiles[best].toBlob(f,'image/jpeg',.95));L.photos.push({nom,temps_ms:t-L.start,angle:a,largeur:W,hauteur:H,...e.q});L.fichiers.push([nom,b]);zonesFaites.add(e.photo+e.cible);e.fait=1}
 function qualite(x,W,H){const n=Math.min(512,W,H),d=x.getImageData((W-n)/2|0,(H-n)/2|0,n,n).data,g=new Float32Array(n*n);let b=0,s=0,s2=0,m=0;
  for(let i=0;i<n*n;i++){const r=d[4*i],v=d[4*i+1],u=d[4*i+2];g[i]=.299*r+.587*v+.114*u;if(Math.min(r,v,u)>240)b++}
  for(let y=1;y<n-1;y++)for(let i=1;i<n-1;i++){const p=y*n+i,l=g[p-1]+g[p+1]+g[p-n]+g[p+n]-4*g[p];s+=l;s2+=l*l;m++}
@@ -151,15 +183,15 @@ $('rec').onclick=async()=>{if(log)return arret();
  $('rec').disabled=false;if(document.hidden){torche(false);document.body.classList.remove('filme');return}
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:peau()?30e6:20e6});const morceaux=[];
-  log={version:10,video:$('mode').value,photos:[],fichiers:[],geste:'angle',reglages:REGLAGES,etapes:[],start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,lampe:{mode:$('lampe').value,allumee:lampe,luminosite_avant:lum},
+  log={version:11,video:$('mode').value,bras:$('bras').value,photos:[],fichiers:[],geste:'angle',reglages:REGLAGES,etapes:[],start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,lampe:{mode:$('lampe').value,allumee:lampe,luminosite_avant:lum},
   camera:{label:p.label,settings:p.getSettings(),capacites:p.getCapabilities?.()??null},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
  const L=log;mr.ondataavailable=e=>e.data.size&&morceaux.push(e.data);mr.onstart=()=>L.recorderStart=performance.now();
  mr.onstop=()=>{L.recorderStop=performance.now();termine(L,new Blob(morceaux,{type}),type.includes('mp4')?'mp4':'webm').catch(x=>dire('Problème : '+x.message))};
- L.start=performance.now();etapes=plan();iE=0;tE=L.start;pic=0;tour=0;dernier='';voix(etapes[0].t);mr.start();$('v').requestVideoFrameCallback?.(image);
- $('save').hidden=true;$('rec').textContent='Arrêter';document.body.classList.add('filme');$('prise').disabled=$('mode').disabled=true;scrollTo(0,0);$('rec').classList.add('on');dire('Enregistrement en cours');consigne()};
-function arret(){if(!log)return;log=null;etapes=[];$('guide').style.background='';mr.stop();if(flux)torche(false);verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=$('mode').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
+ L.start=performance.now();etapes=plan();zonesFaites=new Set();iE=0;tE=L.start;pic=0;tour=0;dernier='';voix(etapes[0].t);mr.start();$('v').requestVideoFrameCallback?.(image);
+ $('save').hidden=true;$('rec').textContent='Arrêter';document.body.classList.add('filme');$('prise').disabled=$('mode').disabled=$('bras').disabled=true;scrollTo(0,0);$('rec').classList.add('on');dire('Enregistrement en cours');consigne()};
+function arret(){if(!log)return;log=null;etapes=[];$('guide').style.background='';mr.stop();if(flux)torche(false);verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=$('mode').disabled=$('bras').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
 const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
 async function crc(b){let c=-1;for(let p=0;p<b.size;p+=8e6){const u=new Uint8Array(await b.slice(p,p+8e6).arrayBuffer());for(let i=0;i<u.length;i++)c=table[(c^u[i])&255]^(c>>>8)}return(c^-1)>>>0}
 async function zip(fs){const out=[],cd=[];let pos=0;const e=new TextEncoder;
