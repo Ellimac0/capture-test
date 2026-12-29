@@ -12,18 +12,22 @@ label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{wi
 #etat{white-space:pre-line;font-size:15px;background:#241d33;border-radius:10px;padding:11px;margin-top:12px}[hidden]{display:none!important}
 #schema{background:#f7f5fb;color:#1d1630;border-radius:12px;padding:10px;margin-bottom:12px}#schema svg{width:100%;height:auto;display:block}#schema b{font-size:15px;display:block;margin:4px 2px}#schema p{margin:6px 2px;font-size:15px}
 .filme #schema{display:none}
+.filme{overflow:hidden}.filme #v{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0;z-index:5}
+.filme #guide{position:fixed;left:50%;top:50%;z-index:6;width:min(86vmin,560px);min-height:0;padding:14px;font-size:30px;text-align:center;background:#16121fd9;border-radius:14px;transform:translate(-50%,-50%) rotate(var(--r,0deg)) translateY(-24vmin)}
+.filme #rec{position:fixed;z-index:7;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:200px;margin:0}
 </style></head><body>
 <h1>Capture caméra et capteurs</h1>
 <label style="margin:0 0 10px">Prise<select id="prise"><option value="1-pouce-poitrine">1. Pouce en haut, devant la poitrine</option><option value="2-pouce-ouvert">2. Pouce en haut, bras ouvert</option><option value="3-paume-haut">3. À plat, paume en haut</option><option value="4-paume-bas">4. À plat, paume en bas</option><option value="5-quelqu-un-filme">5. Avant-bras vertical, quelqu'un filme</option></select></label>
 <div id="schema"></div>
 <video id="v" playsinline muted autoplay></video>
 <div id="guide">Autorise les capteurs et la caméra</div>
+<p id="cadre" style="margin:0;font-size:16px;text-align:center">Tiens le téléphone <b>à l'horizontale</b> avant de filmer. La main <b>et le coude</b> doivent être dans l'image.</p>
 <button id="go">Autoriser</button><button id="rec" hidden>Filmer</button><button id="save" hidden>Enregistrer le fichier</button>
 <div id="etat" role="status">Rien n'est envoyé : tout reste sur ce téléphone.</div>
 <label id="lc" hidden>Caméra<select id="cam"></select></label>
 <label>Zone<select id="zone"><option>avant-bras</option><option>mollet</option><option>cuisse</option><option>autre</option></select></label>
 <label>Lumière<select id="lum"><option>fenetre</option><option>plafonnier</option><option>lampe</option><option>dehors</option></select></label>
-<label>Tour mesuré au ruban, en cm, et à quel endroit<input id="tour" placeholder="ex. 24,5 à 14 cm du poignet"></label>
+<label>Tour mesuré au ruban, en cm, et à quel endroit<input id="tour" placeholder="facultatif"></label>
 <script>
 const P='#6a4fd8',D='#d9731a',PEAU='#eab896',SOMBRE='#1d1630';
 const tx=(x,y,s,c=SOMBRE,a='middle')=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="${a}" font-size="14" font-weight="600" font-family="-apple-system,system-ui,sans-serif">${s}</text>`;
@@ -51,6 +55,13 @@ const DUREE=12000;let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=n
 const dire=s=>$('etat').textContent=s;
 addEventListener('devicemotion',e=>{const n=performance.now();vus++;if(!t0vus)t0vus=n;if(n-t0vus>1000){hz=vus*1000/(n-t0vus);vus=0;t0vus=n}
  if(log)log.motion.push([e.timeStamp,n,r3(e.acceleration),r3(e.accelerationIncludingGravity),e.rotationRate?[e.rotationRate.alpha,e.rotationRate.beta,e.rotationRate.gamma]:null,e.interval])});
+let rot=0,dernier='';
+const apple=/iPhone|iPad|Macintosh/.test(navigator.userAgent);
+// garde le texte droit, meme si la rotation de l'ecran est verrouillee
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const k=apple?1:-1,x=g.x*k,y=g.y*k;if(Math.hypot(x,y)<4)return;
+ const a=Math.atan2(-x,-y)*180/Math.PI,ec=((a-rot+540)%360)-180;if(Math.abs(ec)>55)rot=Math.round(a/90)*90;
+ $('guide').style.setProperty('--r',(rot-(screen.orientation?.angle??window.orientation??0))+'deg')});
+function voix(s){if(s===dernier)return;dernier=s;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='fr-FR';u.rate=1.25;speechSynthesis.speak(u)}catch{}}
 addEventListener('deviceorientation',e=>{if(log)log.orientation.push([e.timeStamp,performance.now(),e.alpha,e.beta,e.gamma,e.webkitCompassHeading??null])});
 async function camera(id){if(flux)flux.getTracks().forEach(t=>t.stop());
  flux=await navigator.mediaDevices.getUserMedia({audio:false,video:{...(id?{deviceId:{exact:id}}:{facingMode:'environment'}),width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}});
@@ -62,21 +73,25 @@ $('go').onclick=async()=>{try{
  // iOS exige que ces demandes partent directement du toucher
  const ps=[window.DeviceMotionEvent,window.DeviceOrientationEvent].filter(c=>c&&c.requestPermission).map(c=>c.requestPermission());
  if((await Promise.all(ps)).some(p=>p!=='granted'))throw Error('accès aux capteurs refusé. Ferme l\'onglet et recommence.');
- await camera();$('go').hidden=true;$('rec').hidden=false;$('guide').textContent='Prêt';
+ await camera();
+ // la camera simple evite un changement d'objectif pendant la prise
+ const simple=[...$('cam').options].find(o=>/^(caméra arrière|back camera)$/i.test(o.text.trim()));if(simple&&!simple.selected)await camera(simple.value);
+ $('go').hidden=true;$('rec').hidden=false;$('guide').textContent='Prêt';
  setTimeout(()=>dire(hz?`Capteurs : ${hz.toFixed(0)} mesures par seconde`:'Aucune mesure reçue des capteurs. Ne filme pas encore.'),1800)
  }catch(x){dire('Problème : '+x.message)}};
 function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureTime??null,m.expectedDisplayTime,m.width,m.height]);$('v').requestVideoFrameCallback(image)}
 function consigne(){if(!log)return;const t=performance.now()-log.start,s=Math.ceil((DUREE-t)/1000);
- $('guide').textContent=(t<1000||t>DUREE-500?'Ne bouge plus':t<2500?'← De droite à gauche, vite':t<4000?'De gauche à droite, vite →':nPrise()===5?'Tour complet, lentement':'Passage lent par-dessus')+` · ${Math.max(s,0)} s`;
+ const [txt,dit]=t<1000?['Ne bouge plus','Stop']:t<2500?['← Vite à gauche','Vite à gauche']:t<4000?['Vite à droite →','Vite à droite']:t<DUREE-500?(nPrise()===5?['Tour complet, lentement','Tour complet, lentement']:['Lentement par-dessus','Lentement par-dessus']):['Ne bouge plus','Stop'];
+ $('guide').textContent=`${txt} · ${Math.max(s,0)} s`;voix(dit);
  if(t>=DUREE)arret();else requestAnimationFrame(consigne)}
 $('rec').onclick=async()=>{if(log)return arret();
  const p=flux.getVideoTracks()[0],type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  $('rec').disabled=true;$('save').hidden=true;document.body.classList.add('filme');scrollTo(0,0);
- for(let k=3;k;k--){$('guide').textContent='Place-toi · '+k;await new Promise(f=>setTimeout(f,1000))}
+ for(let k=3;k;k--){$('guide').textContent='Place-toi · '+k;voix(k===3?'Place-toi':k===1?'Prêt':'');await new Promise(f=>setTimeout(f,1000))}
  $('rec').disabled=false;if(document.hidden){document.body.classList.remove('filme');return}
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:20e6});const morceaux=[];
-  log={version:4,geste:'12s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
+  log={version:5,geste:'12s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
   camera:{label:p.label,settings:p.getSettings()},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
@@ -100,7 +115,7 @@ async function termine(L,video,ext){
  const nom=`capture_${L.zone}_${L.position}_${L.lumiere}_${L.date.slice(0,19).replace(/[:T]/g,'-')}`;
  resultat=new File([zip([['video.'+ext,new Uint8Array(await video.arrayBuffer())],['capteurs.json',new TextEncoder().encode(JSON.stringify(L))]])],nom+'.zip',{type:'application/zip'});
  const bon=m.length/d>45&&trou<100&&L.frames.length/d>20&&m.some(x=>x[3]&&x[3][0]!=null)&&m.some(x=>x[4]&&x[4][0]!=null);
- $('guide').textContent=bon?'Prise correcte':'Prise à refaire';$('save').hidden=false;
+ $('guide').textContent=bon?'Prise enregistrée':'Prise à refaire';voix(bon?'Terminé':'À refaire');$('save').hidden=false;
  dire(`Durée : ${d.toFixed(1)} s\nCapteurs : ${(m.length/d).toFixed(0)} mesures par seconde\nPlus grand trou : ${trou.toFixed(0)} ms\nImages : ${(L.frames.length/d).toFixed(0)} par seconde\nFichier : ${(resultat.size/1e6).toFixed(1)} Mo`)}
 $('save').onclick=()=>{const u=URL.createObjectURL(resultat),a=document.createElement('a');a.href=u;a.download=resultat.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&log)arret()});
