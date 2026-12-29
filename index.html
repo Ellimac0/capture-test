@@ -14,13 +14,15 @@ label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{wi
 .filme #schema{display:none}
 .filme{overflow:hidden}.filme #v{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none;border-radius:0;z-index:5}
 .filme #guide{position:fixed;left:50%;top:50%;z-index:6;width:min(86vmin,560px);min-height:0;padding:14px;font-size:30px;text-align:center;background:#16121fd9;border-radius:14px;transform:translate(-50%,-50%) rotate(var(--r,0deg)) translateY(-24vmin)}
+#jauge{display:none}.filme #jauge{display:block;position:fixed;z-index:6;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(88vw,360px);background:#16121fd9;border-radius:14px;padding:6px}
 .filme #rec{position:fixed;z-index:7;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:200px;margin:0}
 </style></head><body>
 <h1>Capture caméra et capteurs</h1>
-<label style="margin:0 0 10px">Prise<select id="prise"><option value="1-pouce-poitrine">1. Pouce en haut, devant la poitrine</option><option value="2-pouce-ouvert">2. Pouce en haut, bras ouvert</option><option value="3-paume-haut">3. À plat, paume en haut</option><option value="4-paume-bas">4. À plat, paume en bas</option><option value="5-quelqu-un-filme">5. Avant-bras vertical, quelqu'un filme</option></select></label>
+<label style="margin:0 0 10px">Prise<select id="prise"><option value="3-paume-haut">3. À plat, paume en haut</option><option value="4-paume-bas">4. À plat, paume en bas</option><option value="5-quelqu-un-filme">5. Avant-bras vertical, quelqu'un filme</option></select></label>
 <div id="schema"></div>
 <video id="v" playsinline muted autoplay></video>
 <div id="guide">Autorise les capteurs et la caméra</div>
+<div id="jauge"></div>
 <p id="cadre" style="margin:0;font-size:16px;text-align:center">Tiens le téléphone <b>à l'horizontale</b> avant de filmer. La main <b>et le coude</b> doivent être dans l'image.</p>
 <button id="go">Autoriser</button><button id="rec" hidden>Filmer</button><button id="save" hidden>Enregistrer le fichier</button>
 <div id="etat" role="status">Rien n'est envoyé : tout reste sur ce téléphone.</div>
@@ -47,12 +49,12 @@ function coupe(n){const y=132;let c=`<rect x="10" y="${y}" width="320" height="1
  else{const h=n===3?P:D,b=n===3?D:P,s=n===3?-1:1;c+=`<ellipse cx="170" cy="${y-21}" rx="33" ry="20" fill="${PEAU}"/>`+li(`M141 ${y-28}A33 20 0 0 1 199 ${y-28}`,h,6)+li(`M141 ${y-14}A33 20 0 0 0 199 ${y-14}`,b,6)+`<circle cx="${170+s*39}" cy="${y-22}" r="7" fill="${PEAU}" stroke="${SOMBRE}"/>`+tx(170+s*60,y-36,'pouce')+tx(170,y-48,n===3?'paume':'dos',h)+li('M76 98A98 98 0 0 1 264 98',SOMBRE,2.5,'stroke-dasharray="6 5" marker-start="url(#f)" marker-end="url(#f)"')+tel(66,112,90)+tel(274,112,-90)}
  return cadre(166,c)}
 const quelquun=()=>cadre(234,`<rect x="10" y="8" width="150" height="120" rx="6" fill="#e4dfee"/>`+tx(20,28,'table','#574e69','start')+li('M112 190L150 120',"#b9b0c8",20)+`<ellipse cx="80" cy="196" rx="58" ry="18" fill="#b9b0c8"/><circle cx="80" cy="194" r="16" fill="#8d82a3"/>`+tx(80,229,'toi')+`<circle cx="150" cy="112" r="66" fill="none" stroke="${SOMBRE}" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="150" cy="112" r="17" fill="${PEAU}" stroke="${SOMBRE}"/>`+tel(216,112,-90)+`<circle cx="268" cy="112" r="16" fill="#8d82a3"/>`+tx(268,148,"quelqu'un")+tx(268,165,'filme')+tx(204,34,'tour complet',SOMBRE,'start'));
-const AIDE={1:'Coude plié, avant-bras posé sur la tranche, écarté de 30 cm du buste. Pars de la paume, passe au-dessus du pouce et descends un peu de l\'autre côté.',2:'Même position, avant-bras tourné vers l\'extérieur depuis l\'épaule. La main ne pivote pas. Pars du dos de la main et passe au-dessus du pouce.',3:'Avant-bras à plat, droit devant toi. Passe d\'un bord à l\'autre, par-dessus.',4:'Même place, main retournée. Passe d\'un bord à l\'autre, par-dessus.',5:'Coude sur le coin de la table, main vers le haut, tenue à un objet fixe. L\'autre personne fait le tour en gardant la table visible.'};
+const AIDE={1:'Coude plié, avant-bras posé sur la tranche, écarté de 30 cm du buste. Pars de la paume, passe au-dessus du pouce et descends un peu de l\'autre côté.',2:'Même position, avant-bras tourné vers l\'extérieur depuis l\'épaule. La main ne pivote pas. Pars du dos de la main et passe au-dessus du pouce.',3:'Avant-bras à plat, droit devant toi. Suis l\'angle affiché, de chaque côté.',4:'Même place, main retournée. Suis l\'angle affiché, de chaque côté.',5:'Coude sur le coin de la table, main vers le haut, tenue à un objet fixe. L\'autre personne fait le tour en gardant la table visible.'};
 const nPrise=()=>+document.getElementById('prise').value[0];
-function schema(){const n=nPrise();document.getElementById('cadre').innerHTML='Tiens le téléphone <b>'+(n<3?'à l\'horizontale':'à la verticale')+'</b> avant de toucher « Filmer ». La main <b>et le coude</b> doivent rester dans l\'image.';document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
+function schema(){const n=nPrise();document.getElementById('cadre').innerHTML='Tiens le téléphone <b>à la verticale</b> avant de toucher « Filmer ». La main <b>et le coude</b> doivent rester dans l\'image.';document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
 document.getElementById('prise').onchange=schema;schema();
 const $=i=>document.getElementById(i),r3=o=>o?[o.x,o.y,o.z]:null;
-const DUREE=20000;let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
+let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
 const dire=s=>$('etat').textContent=s;
 addEventListener('devicemotion',e=>{const n=performance.now();vus++;if(!t0vus)t0vus=n;if(n-t0vus>1000){hz=vus*1000/(n-t0vus);vus=0;t0vus=n}
  if(log)log.motion.push([e.timeStamp,n,r3(e.acceleration),r3(e.accelerationIncludingGravity),e.rotationRate?[e.rotationRate.alpha,e.rotationRate.beta,e.rotationRate.gamma]:null,e.interval])});
@@ -84,12 +86,37 @@ function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureT
 const SOMBRE_MAX=70; // provisoire, luminosite moyenne sur 255
 function luminosite(){const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage($('v'),0,0,64,64);const d=x.getImageData(0,0,64,64).data;let t=0;for(let i=0;i<d.length;i+=4)t+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];return t/4096}
 async function torche(on){const p=flux.getVideoTracks()[0];if(!p.getCapabilities?.().torch)return false;try{await p.applyConstraints({advanced:[{torch:on}]});return on}catch{return false}}
-function lent(t){const cote=nPrise()<3?['Descends de ton côté','Descends de l\'autre côté']:['Descends à gauche','Descends à droite'];
- const x=[cote[0],'Remonte au-dessus',cote[1],'Reviens au-dessus'][Math.min(3,Math.floor((t-8000)/2750))];return[x,x]}
-function consigne(){if(!log)return;const t=performance.now()-log.start,s=Math.ceil((DUREE-t)/1000);
- const [txt,dit]=t<2000?['Ne bouge plus','Ne bouge plus']:t<5000?['← Va à gauche','Va à gauche']:t<8000?['Va à droite →','Va à droite']:t<DUREE-1000?(nPrise()===5?['Tour complet, lentement','Tour complet, lentement']:lent(t)):['Ne bouge plus','Ne bouge plus '];
- $('guide').textContent=`${txt} · ${Math.max(s,0)} s`;voix(dit);
- if(t>=DUREE)arret();else requestAnimationFrame(consigne)}
+/* Guidage par l'angle.
+   Prises 3 et 4 : angle lateral du telephone autour de son grand axe, tire de la gravite. 0 = au-dessus du bras, negatif = a gauche.
+   Prise 5 : angle parcouru autour de la verticale, tire du gyroscope. Suppose le bras immobile. */
+const REGLAGES={tolerance:4,rapide:40,lent:60,tour:350,vitesseMax:60,immobile:1500,attente:9000,dureeMax:60000}; // provisoires
+const plan=()=>nPrise()===5?
+ [{t:'Ne bouge plus',ms:REGLAGES.immobile},{t:'Fais le tour',tour:REGLAGES.tour,lent:1},{t:'Ne bouge plus',ms:1000}]:
+ [{t:'Ne bouge plus',ms:REGLAGES.immobile},{t:'Va à gauche',cible:-REGLAGES.rapide},{t:'Va à droite',cible:REGLAGES.rapide},
+  {t:'Lentement à gauche',cible:-REGLAGES.lent,lent:1},{t:'Lentement à droite',cible:REGLAGES.lent,lent:1},{t:'Reviens au centre',cible:0,lent:1},{t:'Ne bouge plus',ms:1000}];
+let angle=0,tour=0,vitesse=0,tAvant=0,etapes=[],iE=0,tE=0,pic=0,tVoix=0;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity,a=e.acceleration,w=e.rotationRate;if(!g||g.x==null)return;const k=apple?1:-1;
+ const x=(g.x-(a?.x??0))*k,y=(g.y-(a?.y??0))*k,z=(g.z-(a?.z??0))*k,n=Math.hypot(x,y,z)||1;angle=Math.atan2(x,Math.hypot(y,z))*180/Math.PI;
+ const dt=tAvant?Math.min(.1,(e.timeStamp-tAvant)/1000):0;tAvant=e.timeStamp;
+ if(w&&w.alpha!=null){vitesse=Math.hypot(w.alpha,w.beta,w.gamma);
+  // iOS range les axes x, y, z dans alpha, beta, gamma ; la norme les range en z, x, y
+  const [wx,wy,wz]=apple?[w.alpha,w.beta,w.gamma]:[w.beta,w.gamma,w.alpha];if(etapes[iE]?.tour)tour+=(wx*x+wy*y+wz*z)/n*dt}});
+function jauge(e){const P=(d,q)=>[150+q*Math.sin(d*Math.PI/180),138-q*Math.cos(d*Math.PI/180)].map(v=>v.toFixed(1)).join(' ');
+ const T=(x,y,t,f,c='#f5f2fb')=>`<text x="${x}" y="${y}" fill="${c}" font-size="${f}" font-weight="700" text-anchor="middle">${t}</text>`;let c;
+ if(e.tour){const p=Math.min(1,Math.abs(tour)/e.tour),L=2*Math.PI*58;c=`<g fill="none" stroke-width="12"><circle cx="150" cy="76" r="58" stroke="#4a4060"/><circle cx="150" cy="76" r="58" stroke="#7fe0a8" stroke-dasharray="${p*L} ${L}" transform="rotate(-90 150 76)"/></g>`+T(150,86,Math.round(Math.abs(tour))+'°',30)}
+ else{const d=Math.max(-90,Math.min(90,angle)),v=e.cible!=null;c=`<path d="M${P(-90,112)}A112 112 0 0 1 ${P(90,112)}" fill="none" stroke="#4a4060" stroke-width="10"/>`+(v?`<path d="M${P(0,112)}A112 112 0 0 ${e.cible<0?0:1} ${P(e.cible,112)}" fill="none" stroke="#b9a6ff" stroke-width="10"/><path d="M${P(e.cible,96)}L${P(e.cible,128)}" stroke="#7fe0a8" stroke-width="7"/>`:'')+`<path d="M${P(d,82)}L${P(d,106)}" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`+T(150,132,Math.round(Math.abs(d))+'°',34)+(v?T(150,92,'cible '+Math.abs(e.cible)+'°'+(e.cible<0?' à gauche':e.cible>0?' à droite':''),14,'#7fe0a8'):'')}
+ $('jauge').innerHTML=`<svg viewBox="0 0 300 146" style="width:100%;display:block">${c}</svg>`}
+function parole(e){return e.t+(e.cible?`, ${Math.abs(e.cible)} degrés`:'')}
+function suivante(ok){const e=etapes[iE],n=performance.now();log.etapes.push({consigne:e.t,cible:e.cible??e.tour??null,atteint:ok,angle_fin:e.tour?tour:angle,pic,debut_ms:tE-log.start,fin_ms:n-log.start});iE++;tE=n;pic=0;tour=0;
+ if(iE>=etapes.length){arret();return false}
+ const p=etapes[iE];dernier='';voix((e.ms?'':ok?'Stop. ':'On passe. ')+parole(p));tVoix=n;if(p.ms&&!e.ms)$('guide').style.background='#1f6b45e6';else $('guide').style.background='';return true}
+function consigne(){if(!log)return;const n=performance.now(),e=etapes[iE],t=n-tE,m=e.tour?Math.abs(tour):angle;if(Math.abs(m)>Math.abs(pic))pic=m;
+ const ok=e.ms?t>=e.ms:e.tour?m>=e.tour:e.cible<0?m<=e.cible+REGLAGES.tolerance:e.cible>0?m>=e.cible-REGLAGES.tolerance:Math.abs(m)<=REGLAGES.tolerance;
+ if(ok&&(e.ms||t>400)){if(!suivante(true))return}
+ else if(!e.ms&&t>(e.tour?40000:REGLAGES.attente)){if(!suivante(false))return}
+ else if(e.lent&&vitesse>REGLAGES.vitesseMax&&n-tVoix>2500){dernier='';voix('Moins vite');tVoix=n}
+ if(!log)return;$('guide').textContent=etapes[iE].t+(etapes[iE].cible?` · ${Math.abs(etapes[iE].cible)}°`:'');jauge(etapes[iE]);
+ if(n-log.start>REGLAGES.dureeMax)arret();else requestAnimationFrame(consigne)}
 $('rec').onclick=async()=>{if(log)return arret();
  const p=flux.getVideoTracks()[0],type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  $('rec').disabled=true;$('save').hidden=true;document.body.classList.add('filme');scrollTo(0,0);
@@ -98,15 +125,15 @@ $('rec').onclick=async()=>{if(log)return arret();
  $('rec').disabled=false;if(document.hidden){torche(false);document.body.classList.remove('filme');return}
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:20e6});const morceaux=[];
-  log={version:8,geste:'20s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,lampe:{mode:$('lampe').value,allumee:lampe,luminosite_avant:lum},
+  log={version:9,geste:'angle',reglages:REGLAGES,etapes:[],start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,lampe:{mode:$('lampe').value,allumee:lampe,luminosite_avant:lum},
   camera:{label:p.label,settings:p.getSettings()},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
  const L=log;mr.ondataavailable=e=>e.data.size&&morceaux.push(e.data);mr.onstart=()=>L.recorderStart=performance.now();
  mr.onstop=()=>{L.recorderStop=performance.now();termine(L,new Blob(morceaux,{type}),type.includes('mp4')?'mp4':'webm').catch(x=>dire('Problème : '+x.message))};
- L.start=performance.now();mr.start();$('v').requestVideoFrameCallback?.(image);
+ L.start=performance.now();etapes=plan();iE=0;tE=L.start;pic=0;tour=0;dernier='';voix(etapes[0].t);mr.start();$('v').requestVideoFrameCallback?.(image);
  $('save').hidden=true;$('rec').textContent='Arrêter';document.body.classList.add('filme');$('prise').disabled=true;scrollTo(0,0);$('rec').classList.add('on');dire('Enregistrement en cours');consigne()};
-function arret(){if(!log)return;log=null;mr.stop();if(flux)torche(false);verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
+function arret(){if(!log)return;log=null;etapes=[];$('guide').style.background='';mr.stop();if(flux)torche(false);verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
 const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
 const crc=b=>{let c=-1;for(let i=0;i<b.length;i++)c=table[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
 function zip(fs){const out=[],cd=[];let pos=0;const e=new TextEncoder;
@@ -121,9 +148,9 @@ async function termine(L,video,ext){
  L.resume={duree_s:d,motion_hz:m.length/d,images_s:L.frames.length/d,plus_grand_trou_ms:trou};
  const nom=`capture_${L.zone}_${L.position}_${L.lumiere}_${L.date.slice(0,19).replace(/[:T]/g,'-')}`;
  resultat=new File([zip([['video.'+ext,new Uint8Array(await video.arrayBuffer())],['capteurs.json',new TextEncoder().encode(JSON.stringify(L))]])],nom+'.zip',{type:'application/zip'});
- const bon=m.length/d>45&&trou<100&&L.frames.length/d>20&&m.some(x=>x[3]&&x[3][0]!=null)&&m.some(x=>x[4]&&x[4][0]!=null);
- $('guide').textContent=bon?'Prise enregistrée':'Prise à refaire';voix(bon?'Terminé':'À refaire');$('save').hidden=false;
- dire(`Durée : ${d.toFixed(1)} s\nCapteurs : ${(m.length/d).toFixed(0)} mesures par seconde\nPlus grand trou : ${trou.toFixed(0)} ms\nImages : ${(L.frames.length/d).toFixed(0)} par seconde\nLampe : ${L.lampe.allumee?'allumée':'éteinte'} (luminosité ${L.lampe.luminosite_avant.toFixed(0)} sur 255)\nFichier : ${(resultat.size/1e6).toFixed(1)} Mo`)}
+ const bon=L.etapes.length===(L.position[0]==='5'?3:7)&&L.etapes.every(e=>e.atteint)&&m.length/d>45&&trou<100&&L.frames.length/d>20&&m.some(x=>x[3]&&x[3][0]!=null)&&m.some(x=>x[4]&&x[4][0]!=null);
+ $('guide').textContent=bon?'Prise enregistrée':'Angles ou images incomplets';voix(bon?'Terminé':'Terminé, angles incomplets');$('save').hidden=false;
+ dire(`Durée : ${d.toFixed(1)} s\nCapteurs : ${(m.length/d).toFixed(0)} mesures par seconde\nPlus grand trou : ${trou.toFixed(0)} ms\nImages : ${(L.frames.length/d).toFixed(0)} par seconde\nAngles atteints : ${L.etapes.filter(e=>e.cible!=null).map(e=>Math.round(Math.abs(e.angle_fin))+'°'+(e.atteint?'':' (cible '+Math.abs(e.cible)+'°)')).join(', ')}\nLampe : ${L.lampe.allumee?'allumée':'éteinte'} (luminosité ${L.lampe.luminosite_avant.toFixed(0)} sur 255)\nFichier : ${(resultat.size/1e6).toFixed(1)} Mo`)}
 $('save').onclick=()=>{const u=URL.createObjectURL(resultat),a=document.createElement('a');a.href=u;a.download=resultat.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&log)arret()});
 if(!isSecureContext||!navigator.mediaDevices)dire('Ouvre cette page par son adresse https, dans Safari.');
