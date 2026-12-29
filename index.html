@@ -21,7 +21,6 @@ label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{wi
 <button id="go">Autoriser</button><button id="rec" hidden>Filmer</button><button id="save" hidden>Enregistrer le fichier</button>
 <div id="etat" role="status">Rien n'est envoyé : tout reste sur ce téléphone.</div>
 <label id="lc" hidden>Caméra<select id="cam"></select></label>
-<label>Geste<select id="geste"><option value="tour">Tour complet, 40 s</option><option value="echelle">Échelle seule, 20 s</option></select></label>
 <label>Zone<select id="zone"><option>avant-bras</option><option>mollet</option><option>cuisse</option><option>autre</option></select></label>
 <label>Lumière<select id="lum"><option>fenetre</option><option>plafonnier</option><option>lampe</option><option>dehors</option></select></label>
 <label>Tour mesuré au ruban, en cm, et à quel endroit<input id="tour" placeholder="ex. 24,5 à 14 cm du poignet"></label>
@@ -48,7 +47,7 @@ const nPrise=()=>+document.getElementById('prise').value[0];
 function schema(){const n=nPrise();document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
 document.getElementById('prise').onchange=schema;schema();
 const $=i=>document.getElementById(i),r3=o=>o?[o.x,o.y,o.z]:null;
-let DUREE=40000,flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
+const DUREE=12000;let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
 const dire=s=>$('etat').textContent=s;
 addEventListener('devicemotion',e=>{const n=performance.now();vus++;if(!t0vus)t0vus=n;if(n-t0vus>1000){hz=vus*1000/(n-t0vus);vus=0;t0vus=n}
  if(log)log.motion.push([e.timeStamp,n,r3(e.acceleration),r3(e.accelerationIncludingGravity),e.rotationRate?[e.rotationRate.alpha,e.rotationRate.beta,e.rotationRate.gamma]:null,e.interval])});
@@ -68,14 +67,16 @@ $('go').onclick=async()=>{try{
  }catch(x){dire('Problème : '+x.message)}};
 function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureTime??null,m.expectedDisplayTime,m.width,m.height]);$('v').requestVideoFrameCallback(image)}
 function consigne(){if(!log)return;const t=performance.now()-log.start,s=Math.ceil((DUREE-t)/1000);
- $('guide').textContent=(t<3000||t>DUREE-2000?'Ne bouge plus':log.geste==='tour'&&t>=11000?(nPrise()===5?'Tourne lentement autour du bras':'Passe lentement par-dessus, puis reviens'):t<11000?(Math.floor(t/1000)%2?'← Va à gauche':'Va à droite →'):(Math.floor(t/1000)%2?'Rapproche-toi':'Éloigne-toi'))+` · ${Math.max(s,0)} s`;
+ $('guide').textContent=(t<1000||t>DUREE-500?'Ne bouge plus':t<2500?'← De droite à gauche, vite':t<4000?'De gauche à droite, vite →':nPrise()===5?'Tour complet, lentement':'Passage lent par-dessus')+` · ${Math.max(s,0)} s`;
  if(t>=DUREE)arret();else requestAnimationFrame(consigne)}
 $('rec').onclick=async()=>{if(log)return arret();
  const p=flux.getVideoTracks()[0],type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ $('rec').disabled=true;$('save').hidden=true;document.body.classList.add('filme');scrollTo(0,0);
+ for(let k=3;k;k--){$('guide').textContent='Place-toi · '+k;await new Promise(f=>setTimeout(f,1000))}
+ $('rec').disabled=false;if(document.hidden){document.body.classList.remove('filme');return}
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:20e6});const morceaux=[];
- DUREE=$('geste').value==='tour'?40000:20000;
- log={version:3,geste:$('geste').value,start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
+  log={version:4,geste:'12s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
   camera:{label:p.label,settings:p.getSettings()},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
@@ -96,7 +97,7 @@ function zip(fs){const out=[],cd=[];let pos=0;const e=new TextEncoder;
 async function termine(L,video,ext){
  const d=(L.recorderStop-L.start)/1000,m=L.motion,trous=m.slice(1).map((x,i)=>x[0]-m[i][0]),trou=trous.length?Math.max(...trous):0;
  L.resume={duree_s:d,motion_hz:m.length/d,images_s:L.frames.length/d,plus_grand_trou_ms:trou};
- const nom=`capture_${L.geste}_${L.zone}_${L.position}_${L.lumiere}_${L.date.slice(0,19).replace(/[:T]/g,'-')}`;
+ const nom=`capture_${L.zone}_${L.position}_${L.lumiere}_${L.date.slice(0,19).replace(/[:T]/g,'-')}`;
  resultat=new File([zip([['video.'+ext,new Uint8Array(await video.arrayBuffer())],['capteurs.json',new TextEncoder().encode(JSON.stringify(L))]])],nom+'.zip',{type:'application/zip'});
  const bon=m.length/d>45&&trou<100&&L.frames.length/d>20&&m.some(x=>x[3]&&x[3][0]!=null)&&m.some(x=>x[4]&&x[4][0]!=null);
  $('guide').textContent=bon?'Prise correcte':'Prise à refaire';$('save').hidden=false;
