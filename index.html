@@ -25,6 +25,7 @@ label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{wi
 <button id="go">Autoriser</button><button id="rec" hidden>Filmer</button><button id="save" hidden>Enregistrer le fichier</button>
 <div id="etat" role="status">Rien n'est envoyé : tout reste sur ce téléphone.</div>
 <label id="lc" hidden>Caméra<select id="cam"></select></label>
+<label>Lampe du téléphone<select id="lampe"><option value="auto">Automatique, seulement s'il fait sombre</option><option value="non">Toujours éteinte</option><option value="oui">Toujours allumée</option></select></label>
 <label>Zone<select id="zone"><option>avant-bras</option><option>mollet</option><option>cuisse</option><option>autre</option></select></label>
 <label>Lumière<select id="lum"><option>fenetre</option><option>plafonnier</option><option>lampe</option><option>dehors</option></select></label>
 <label>Tour mesuré au ruban, en cm, et à quel endroit<input id="tour" placeholder="facultatif"></label>
@@ -80,18 +81,24 @@ $('go').onclick=async()=>{try{
  setTimeout(()=>dire(hz?`Capteurs : ${hz.toFixed(0)} mesures par seconde`:'Aucune mesure reçue des capteurs. Ne filme pas encore.'),1800)
  }catch(x){dire('Problème : '+x.message)}};
 function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureTime??null,m.expectedDisplayTime,m.width,m.height]);$('v').requestVideoFrameCallback(image)}
+const SOMBRE_MAX=70; // provisoire, luminosite moyenne sur 255
+function luminosite(){const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage($('v'),0,0,64,64);const d=x.getImageData(0,0,64,64).data;let t=0;for(let i=0;i<d.length;i+=4)t+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];return t/4096}
+async function torche(on){const p=flux.getVideoTracks()[0];if(!p.getCapabilities?.().torch)return false;try{await p.applyConstraints({advanced:[{torch:on}]});return on}catch{return false}}
+function lent(t){const cote=nPrise()<3?['Descends de ton côté','Descends de l\'autre côté']:['Descends à gauche','Descends à droite'];
+ const x=[cote[0],'Remonte au-dessus',cote[1],'Reviens au-dessus'][Math.min(3,Math.floor((t-8000)/2750))];return[x,x]}
 function consigne(){if(!log)return;const t=performance.now()-log.start,s=Math.ceil((DUREE-t)/1000);
- const [txt,dit]=t<2000?['Ne bouge plus','Ne bouge plus']:t<5000?['← Va à gauche','Va à gauche']:t<8000?['Va à droite →','Va à droite']:t<DUREE-1000?(nPrise()===5?['Tour complet, lentement','Tour complet, lentement']:['Lentement par-dessus','Lentement par-dessus']):['Ne bouge plus','Ne bouge plus '];
+ const [txt,dit]=t<2000?['Ne bouge plus','Ne bouge plus']:t<5000?['← Va à gauche','Va à gauche']:t<8000?['Va à droite →','Va à droite']:t<DUREE-1000?(nPrise()===5?['Tour complet, lentement','Tour complet, lentement']:lent(t)):['Ne bouge plus','Ne bouge plus '];
  $('guide').textContent=`${txt} · ${Math.max(s,0)} s`;voix(dit);
  if(t>=DUREE)arret();else requestAnimationFrame(consigne)}
 $('rec').onclick=async()=>{if(log)return arret();
  const p=flux.getVideoTracks()[0],type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  $('rec').disabled=true;$('save').hidden=true;document.body.classList.add('filme');scrollTo(0,0);
+ const lum=luminosite(),veut=$('lampe').value==='oui'||($('lampe').value==='auto'&&lum<SOMBRE_MAX),lampe=veut?await torche(true):false;
  for(let k=3;k;k--){$('guide').textContent='Place-toi · '+k;voix(k===3?'Place-toi':k===1?'Prêt':'');await new Promise(f=>setTimeout(f,1000))}
- $('rec').disabled=false;if(document.hidden){document.body.classList.remove('filme');return}
+ $('rec').disabled=false;if(document.hidden){torche(false);document.body.classList.remove('filme');return}
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:20e6});const morceaux=[];
-  log={version:6,geste:'20s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
+  log={version:8,geste:'20s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,lampe:{mode:$('lampe').value,allumee:lampe,luminosite_avant:lum},
   camera:{label:p.label,settings:p.getSettings()},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
@@ -99,7 +106,7 @@ $('rec').onclick=async()=>{if(log)return arret();
  mr.onstop=()=>{L.recorderStop=performance.now();termine(L,new Blob(morceaux,{type}),type.includes('mp4')?'mp4':'webm').catch(x=>dire('Problème : '+x.message))};
  L.start=performance.now();mr.start();$('v').requestVideoFrameCallback?.(image);
  $('save').hidden=true;$('rec').textContent='Arrêter';document.body.classList.add('filme');$('prise').disabled=true;scrollTo(0,0);$('rec').classList.add('on');dire('Enregistrement en cours');consigne()};
-function arret(){if(!log)return;log=null;mr.stop();verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
+function arret(){if(!log)return;log=null;mr.stop();if(flux)torche(false);verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
 const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
 const crc=b=>{let c=-1;for(let i=0;i<b.length;i++)c=table[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
 function zip(fs){const out=[],cd=[];let pos=0;const e=new TextEncoder;
@@ -116,7 +123,7 @@ async function termine(L,video,ext){
  resultat=new File([zip([['video.'+ext,new Uint8Array(await video.arrayBuffer())],['capteurs.json',new TextEncoder().encode(JSON.stringify(L))]])],nom+'.zip',{type:'application/zip'});
  const bon=m.length/d>45&&trou<100&&L.frames.length/d>20&&m.some(x=>x[3]&&x[3][0]!=null)&&m.some(x=>x[4]&&x[4][0]!=null);
  $('guide').textContent=bon?'Prise enregistrée':'Prise à refaire';voix(bon?'Terminé':'À refaire');$('save').hidden=false;
- dire(`Durée : ${d.toFixed(1)} s\nCapteurs : ${(m.length/d).toFixed(0)} mesures par seconde\nPlus grand trou : ${trou.toFixed(0)} ms\nImages : ${(L.frames.length/d).toFixed(0)} par seconde\nFichier : ${(resultat.size/1e6).toFixed(1)} Mo`)}
+ dire(`Durée : ${d.toFixed(1)} s\nCapteurs : ${(m.length/d).toFixed(0)} mesures par seconde\nPlus grand trou : ${trou.toFixed(0)} ms\nImages : ${(L.frames.length/d).toFixed(0)} par seconde\nLampe : ${L.lampe.allumee?'allumée':'éteinte'} (luminosité ${L.lampe.luminosite_avant.toFixed(0)} sur 255)\nFichier : ${(resultat.size/1e6).toFixed(1)} Mo`)}
 $('save').onclick=()=>{const u=URL.createObjectURL(resultat),a=document.createElement('a');a.href=u;a.download=resultat.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&log)arret()});
 if(!isSecureContext||!navigator.mediaDevices)dire('Ouvre cette page par son adresse https, dans Safari.');
