@@ -48,18 +48,18 @@ function coupe(n){const y=132;let c=`<rect x="10" y="${y}" width="320" height="1
 const quelquun=()=>cadre(234,`<rect x="10" y="8" width="150" height="120" rx="6" fill="#e4dfee"/>`+tx(20,28,'table','#574e69','start')+li('M112 190L150 120',"#b9b0c8",20)+`<ellipse cx="80" cy="196" rx="58" ry="18" fill="#b9b0c8"/><circle cx="80" cy="194" r="16" fill="#8d82a3"/>`+tx(80,229,'toi')+`<circle cx="150" cy="112" r="66" fill="none" stroke="${SOMBRE}" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="150" cy="112" r="17" fill="${PEAU}" stroke="${SOMBRE}"/>`+tel(216,112,-90)+`<circle cx="268" cy="112" r="16" fill="#8d82a3"/>`+tx(268,148,"quelqu'un")+tx(268,165,'filme')+tx(204,34,'tour complet',SOMBRE,'start'));
 const AIDE={1:'Coude plié, avant-bras posé sur la tranche, écarté de 30 cm du buste. Pars de la paume, passe au-dessus du pouce et descends un peu de l\'autre côté.',2:'Même position, avant-bras tourné vers l\'extérieur depuis l\'épaule. La main ne pivote pas. Pars du dos de la main et passe au-dessus du pouce.',3:'Avant-bras à plat, droit devant toi. Passe d\'un bord à l\'autre, par-dessus.',4:'Même place, main retournée. Passe d\'un bord à l\'autre, par-dessus.',5:'Coude sur le coin de la table, main vers le haut, tenue à un objet fixe. L\'autre personne fait le tour en gardant la table visible.'};
 const nPrise=()=>+document.getElementById('prise').value[0];
-function schema(){const n=nPrise();document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
+function schema(){const n=nPrise();document.getElementById('cadre').innerHTML='Tiens le téléphone <b>'+(n<3?'à l\'horizontale':'à la verticale')+'</b> avant de toucher « Filmer ». La main <b>et le coude</b> doivent rester dans l\'image.';document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
 document.getElementById('prise').onchange=schema;schema();
 const $=i=>document.getElementById(i),r3=o=>o?[o.x,o.y,o.z]:null;
-const DUREE=12000;let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
+const DUREE=20000;let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
 const dire=s=>$('etat').textContent=s;
 addEventListener('devicemotion',e=>{const n=performance.now();vus++;if(!t0vus)t0vus=n;if(n-t0vus>1000){hz=vus*1000/(n-t0vus);vus=0;t0vus=n}
  if(log)log.motion.push([e.timeStamp,n,r3(e.acceleration),r3(e.accelerationIncludingGravity),e.rotationRate?[e.rotationRate.alpha,e.rotationRate.beta,e.rotationRate.gamma]:null,e.interval])});
 let rot=0,dernier='';
 const apple=/iPhone|iPad|Macintosh/.test(navigator.userAgent);
 // garde le texte droit, meme si la rotation de l'ecran est verrouillee
-addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const k=apple?1:-1,x=g.x*k,y=g.y*k;if(Math.hypot(x,y)<4)return;
- const a=Math.atan2(-x,-y)*180/Math.PI,ec=((a-rot+540)%360)-180;if(Math.abs(ec)>55)rot=Math.round(a/90)*90;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const k=apple?1:-1,x=g.x*k,y=g.y*k;
+ if(!log&&Math.hypot(x,y)>4){const a=Math.atan2(-x,-y)*180/Math.PI,ec=((a-rot+540)%360)-180;if(Math.abs(ec)>55)rot=Math.round(a/90)*90}
  $('guide').style.setProperty('--r',(rot-(screen.orientation?.angle??window.orientation??0))+'deg')});
 function voix(s){if(s===dernier)return;dernier=s;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='fr-FR';u.rate=1.25;speechSynthesis.speak(u)}catch{}}
 addEventListener('deviceorientation',e=>{if(log)log.orientation.push([e.timeStamp,performance.now(),e.alpha,e.beta,e.gamma,e.webkitCompassHeading??null])});
@@ -81,7 +81,7 @@ $('go').onclick=async()=>{try{
  }catch(x){dire('Problème : '+x.message)}};
 function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureTime??null,m.expectedDisplayTime,m.width,m.height]);$('v').requestVideoFrameCallback(image)}
 function consigne(){if(!log)return;const t=performance.now()-log.start,s=Math.ceil((DUREE-t)/1000);
- const [txt,dit]=t<1000?['Ne bouge plus','Stop']:t<2500?['← Vite à gauche','Vite à gauche']:t<4000?['Vite à droite →','Vite à droite']:t<DUREE-500?(nPrise()===5?['Tour complet, lentement','Tour complet, lentement']:['Lentement par-dessus','Lentement par-dessus']):['Ne bouge plus','Stop'];
+ const [txt,dit]=t<2000?['Ne bouge plus','Ne bouge plus']:t<5000?['← Va à gauche','Va à gauche']:t<8000?['Va à droite →','Va à droite']:t<DUREE-1000?(nPrise()===5?['Tour complet, lentement','Tour complet, lentement']:['Lentement par-dessus','Lentement par-dessus']):['Ne bouge plus','Ne bouge plus '];
  $('guide').textContent=`${txt} · ${Math.max(s,0)} s`;voix(dit);
  if(t>=DUREE)arret();else requestAnimationFrame(consigne)}
 $('rec').onclick=async()=>{if(log)return arret();
@@ -91,7 +91,7 @@ $('rec').onclick=async()=>{if(log)return arret();
  $('rec').disabled=false;if(document.hidden){document.body.classList.remove('filme');return}
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:20e6});const morceaux=[];
-  log={version:5,geste:'12s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
+  log={version:6,geste:'20s',start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
   camera:{label:p.label,settings:p.getSettings()},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
