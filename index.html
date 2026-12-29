@@ -10,20 +10,45 @@ button:disabled{opacity:.4}#rec.on{background:#ff8a80}
 label{display:block;margin-top:10px;font-size:15px;color:#cfc6e2}select,input{width:100%;font:17px inherit;font-family:inherit;padding:11px;border-radius:10px;border:1px solid #6a5f85;background:#241d33;color:#fff;margin-top:4px}
 #guide{font-size:23px;font-weight:700;text-align:center;min-height:66px;padding:10px 0;display:flex;align-items:center;justify-content:center}
 #etat{white-space:pre-line;font-size:15px;background:#241d33;border-radius:10px;padding:11px;margin-top:12px}[hidden]{display:none!important}
+#schema{background:#f7f5fb;color:#1d1630;border-radius:12px;padding:10px;margin-bottom:12px}#schema svg{width:100%;height:auto;display:block}#schema b{font-size:15px;display:block;margin:4px 2px}#schema p{margin:6px 2px;font-size:15px}
+.filme #schema{display:none}
 </style></head><body>
 <h1>Capture caméra et capteurs</h1>
+<label style="margin:0 0 10px">Prise<select id="prise"><option value="1-pouce-poitrine">1. Pouce en haut, devant la poitrine</option><option value="2-pouce-ouvert">2. Pouce en haut, bras ouvert</option><option value="3-paume-haut">3. À plat, paume en haut</option><option value="4-paume-bas">4. À plat, paume en bas</option><option value="5-quelqu-un-filme">5. Avant-bras vertical, quelqu'un filme</option></select></label>
+<div id="schema"></div>
 <video id="v" playsinline muted autoplay></video>
 <div id="guide">Autorise les capteurs et la caméra</div>
-<button id="go">Autoriser</button><button id="rec" hidden>Filmer 20 secondes</button><button id="save" hidden>Enregistrer le fichier</button>
+<button id="go">Autoriser</button><button id="rec" hidden>Filmer</button><button id="save" hidden>Enregistrer le fichier</button>
 <div id="etat" role="status">Rien n'est envoyé : tout reste sur ce téléphone.</div>
 <label id="lc" hidden>Caméra<select id="cam"></select></label>
+<label>Geste<select id="geste"><option value="tour">Tour complet, 40 s</option><option value="echelle">Échelle seule, 20 s</option></select></label>
 <label>Zone<select id="zone"><option>avant-bras</option><option>mollet</option><option>cuisse</option><option>autre</option></select></label>
-<label>Position<select id="pos"><option>pose</option><option>tenu-en-l-air</option></select></label>
 <label>Lumière<select id="lum"><option>fenetre</option><option>plafonnier</option><option>lampe</option><option>dehors</option></select></label>
 <label>Tour mesuré au ruban, en cm, et à quel endroit<input id="tour" placeholder="ex. 24,5 à 14 cm du poignet"></label>
 <script>
-const $=i=>document.getElementById(i),DUREE=20000,r3=o=>o?[o.x,o.y,o.z]:null;
-let flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
+const P='#6a4fd8',D='#d9731a',PEAU='#eab896',SOMBRE='#1d1630';
+const tx=(x,y,s,c=SOMBRE,a='middle')=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="${a}" font-size="14" font-weight="600" font-family="-apple-system,system-ui,sans-serif">${s}</text>`;
+const li=(p,c,w,o='')=>`<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${o}/>`;
+const tel=(x,y,a)=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-13" y="-5" width="26" height="10" rx="3" fill="${SOMBRE}"/><path d="M-5-9h10l6-13h-22z" fill="${SOMBRE}" opacity=".22"/></g>`;
+const cadre=(h,c)=>`<svg viewBox="0 0 340 ${h}" role="img" aria-hidden="true"><defs><marker id="f" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${SOMBRE}"/></marker></defs>${c}</svg>`;
+const corps=`<ellipse cx="180" cy="192" rx="62" ry="19" fill="#b9b0c8"/><circle cx="180" cy="190" r="17" fill="#8d82a3"/>`+tx(180,226,'toi');
+const plateau=`<rect x="10" y="8" width="320" height="140" rx="6" fill="#e4dfee"/>`+tx(322,26,'table','#574e69','end');
+function dessus(n){let c=plateau;
+ if(n===1)c+=li('M125 188L108 78',"#b9b0c8",20)+li('M108 78H232',PEAU,26)+li('M232 78H262',PEAU,17)+li('M116 92H262',P,5)+li('M116 64H262',D,5)+tx(188,55,'dos de la main',D)+corps+li('M235 186L205 146','#b9b0c8',15)+tel(192,136,0)+tx(214,141,'téléphone',SOMBRE,'start')+tx(134,113,'paume',P);
+ if(n===2)c+=li('M125 188L138 118',"#b9b0c8",20)+li('M138 118L64 61',PEAU,26)+li('M64 61L40 43',PEAU,17)+li('M140 101L48 31',P,5)+li('M122 124L32 55',D,5)+tx(122,58,'paume',P,'start')+li('M235 186Q150 172 92 150','#b9b0c8',15)+corps+tel(62,122,38)+tx(16,166,'téléphone',SOMBRE,'start')+tx(12,96,'dos',D,'start');
+ if(n===3||n===4){const k=n===3?P:D,s=n===3?-1:1;c+=li('M125 188V138',"#b9b0c8",20)+li('M125 138V76',PEAU,28)+li('M125 134V80',k,8,'opacity=".75"')+`<rect x="108" y="44" width="34" height="34" rx="9" fill="${PEAU}"/>`+[-12,-4,4,12].map(d=>li(`M${125+d} 46V${Math.abs(d)>8?28:22}`,PEAU,7)).join('')+li(`M${125+s*15} 66L${125+s*30} 50`,PEAU,8)+tx(125,66,n===3?'paume':'dos',k)+tx(125+s*36,46,'pouce',SOMBRE,s<0?'end':'start')+corps+li('M235 186L196 118','#b9b0c8',15)+tel(190,104,-90)+tx(208,109,'téléphone',SOMBRE,'start')+li('M68 116H176',SOMBRE,2,'stroke-dasharray="5 5" marker-start="url(#f)" marker-end="url(#f)"')}
+ return cadre(234,c)}
+function coupe(n){const y=132;let c=`<rect x="10" y="${y}" width="320" height="12" rx="3" fill="#e4dfee"/>`+tx(322,y+28,'table','#574e69','end');
+ if(n<3){const g=n===1?P:D,d=n===1?D:P;c+=`<ellipse cx="170" cy="${y-33}" rx="22" ry="32" fill="${PEAU}"/>`+li(`M160 ${y-61}A22 32 0 0 0 160 ${y-5}`,g,6)+li(`M180 ${y-61}A22 32 0 0 1 180 ${y-5}`,d,6)+`<circle cx="170" cy="${y-68}" r="7" fill="${PEAU}" stroke="${SOMBRE}"/>`+tx(170,y-81,'pouce')+tx(140,y-28,n===1?'paume':'dos',g,'end')+tx(200,y-28,n===1?'dos':'paume',d,'start')+li('M82 112A94 94 0 0 1 226 30',SOMBRE,2.5,'stroke-dasharray="6 5" marker-start="url(#f)" marker-end="url(#f)"')+tel(72,120,90)+tel(238,34,218)+tx(12,20,'← ton côté','#574e69','start')}
+ else{const h=n===3?P:D,b=n===3?D:P,s=n===3?-1:1;c+=`<ellipse cx="170" cy="${y-21}" rx="33" ry="20" fill="${PEAU}"/>`+li(`M141 ${y-28}A33 20 0 0 1 199 ${y-28}`,h,6)+li(`M141 ${y-14}A33 20 0 0 0 199 ${y-14}`,b,6)+`<circle cx="${170+s*39}" cy="${y-22}" r="7" fill="${PEAU}" stroke="${SOMBRE}"/>`+tx(170+s*60,y-36,'pouce')+tx(170,y-48,n===3?'paume':'dos',h)+li('M76 98A98 98 0 0 1 264 98',SOMBRE,2.5,'stroke-dasharray="6 5" marker-start="url(#f)" marker-end="url(#f)"')+tel(66,112,90)+tel(274,112,-90)}
+ return cadre(166,c)}
+const quelquun=()=>cadre(234,`<rect x="10" y="8" width="150" height="120" rx="6" fill="#e4dfee"/>`+tx(20,28,'table','#574e69','start')+li('M112 190L150 120',"#b9b0c8",20)+`<ellipse cx="80" cy="196" rx="58" ry="18" fill="#b9b0c8"/><circle cx="80" cy="194" r="16" fill="#8d82a3"/>`+tx(80,229,'toi')+`<circle cx="150" cy="112" r="66" fill="none" stroke="${SOMBRE}" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="150" cy="112" r="17" fill="${PEAU}" stroke="${SOMBRE}"/>`+tel(216,112,-90)+`<circle cx="268" cy="112" r="16" fill="#8d82a3"/>`+tx(268,148,"quelqu'un")+tx(268,165,'filme')+tx(204,34,'tour complet',SOMBRE,'start'));
+const AIDE={1:'Coude plié, avant-bras posé sur la tranche, écarté de 30 cm du buste. Pars de la paume, passe au-dessus du pouce et descends un peu de l\'autre côté.',2:'Même position, avant-bras tourné vers l\'extérieur depuis l\'épaule. La main ne pivote pas. Pars du dos de la main et passe au-dessus du pouce.',3:'Avant-bras à plat, droit devant toi. Passe d\'un bord à l\'autre, par-dessus.',4:'Même place, main retournée. Passe d\'un bord à l\'autre, par-dessus.',5:'Coude sur le coin de la table, main vers le haut, tenue à un objet fixe. L\'autre personne fait le tour en gardant la table visible.'};
+const nPrise=()=>+document.getElementById('prise').value[0];
+function schema(){const n=nPrise();document.getElementById('schema').innerHTML='<b>Vu de dessus</b>'+(n===5?quelquun():dessus(n)+`<b>${n<3?'Vu en coupe, ton buste à gauche':'Vu en coupe, comme tu vois ton bras'}</b>`+coupe(n))+`<p>${AIDE[n]}</p>`+(n===5?'':'<p>Dessiné pour le bras gauche. Inverse pour le bras droit.</p>')}
+document.getElementById('prise').onchange=schema;schema();
+const $=i=>document.getElementById(i),r3=o=>o?[o.x,o.y,o.z]:null;
+let DUREE=40000,flux,mr,log=null,vus=0,t0vus=0,hz=0,resultat=null,verrou=null,fin=0;
 const dire=s=>$('etat').textContent=s;
 addEventListener('devicemotion',e=>{const n=performance.now();vus++;if(!t0vus)t0vus=n;if(n-t0vus>1000){hz=vus*1000/(n-t0vus);vus=0;t0vus=n}
  if(log)log.motion.push([e.timeStamp,n,r3(e.acceleration),r3(e.accelerationIncludingGravity),e.rotationRate?[e.rotationRate.alpha,e.rotationRate.beta,e.rotationRate.gamma]:null,e.interval])});
@@ -43,21 +68,22 @@ $('go').onclick=async()=>{try{
  }catch(x){dire('Problème : '+x.message)}};
 function image(now,m){if(!log)return;log.frames.push([now,m.mediaTime,m.captureTime??null,m.expectedDisplayTime,m.width,m.height]);$('v').requestVideoFrameCallback(image)}
 function consigne(){if(!log)return;const t=performance.now()-log.start,s=Math.ceil((DUREE-t)/1000);
- $('guide').textContent=(t<3000||t>DUREE-2000?'Ne bouge plus':t<11000?(Math.floor(t/1000)%2?'← Va à gauche':'Va à droite →'):(Math.floor(t/1000)%2?'Rapproche-toi':'Éloigne-toi'))+` · ${Math.max(s,0)} s`;
+ $('guide').textContent=(t<3000||t>DUREE-2000?'Ne bouge plus':log.geste==='tour'&&t>=11000?(nPrise()===5?'Tourne lentement autour du bras':'Passe lentement par-dessus, puis reviens'):t<11000?(Math.floor(t/1000)%2?'← Va à gauche':'Va à droite →'):(Math.floor(t/1000)%2?'Rapproche-toi':'Éloigne-toi'))+` · ${Math.max(s,0)} s`;
  if(t>=DUREE)arret();else requestAnimationFrame(consigne)}
 $('rec').onclick=async()=>{if(log)return arret();
  const p=flux.getVideoTracks()[0],type=['video/mp4;codecs=avc1.640028','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  try{verrou=await navigator.wakeLock?.request('screen')}catch{}
  mr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:20e6});const morceaux=[];
- log={version:1,start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('pos').value,lumiere:$('lum').value,tour:$('tour').value,
+ DUREE=$('geste').value==='tour'?40000:20000;
+ log={version:3,geste:$('geste').value,start:0,recorderStart:null,recorderStop:null,timeOrigin:performance.timeOrigin,date:new Date().toISOString(),zone:$('zone').value,position:$('prise').value,lumiere:$('lum').value,tour:$('tour').value,
   camera:{label:p.label,settings:p.getSettings()},ecran:{angle:screen.orientation?.angle??null,type:screen.orientation?.type??null},agent:navigator.userAgent,
   unites:{temps:'ms, horloge performance.now',acceleration:'m/s2',rotationRate:'deg/s, ordre alpha beta gamma brut',orientation:'deg'},
   colonnes:{motion:['timeStamp','recu','acceleration_sans_gravite','acceleration_avec_gravite','rotationRate','interval_brut'],orientation:['timeStamp','recu','alpha','beta','gamma','boussole'],frames:['now','mediaTime_s','captureTime','affichage','largeur','hauteur']},motion:[],orientation:[],frames:[]};
  const L=log;mr.ondataavailable=e=>e.data.size&&morceaux.push(e.data);mr.onstart=()=>L.recorderStart=performance.now();
  mr.onstop=()=>{L.recorderStop=performance.now();termine(L,new Blob(morceaux,{type}),type.includes('mp4')?'mp4':'webm').catch(x=>dire('Problème : '+x.message))};
  L.start=performance.now();mr.start();$('v').requestVideoFrameCallback?.(image);
- $('save').hidden=true;$('rec').textContent='Arrêter';$('rec').classList.add('on');dire('Enregistrement en cours');consigne()};
-function arret(){if(!log)return;log=null;mr.stop();verrou?.release?.();$('rec').textContent='Refaire une prise';$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
+ $('save').hidden=true;$('rec').textContent='Arrêter';document.body.classList.add('filme');$('prise').disabled=true;scrollTo(0,0);$('rec').classList.add('on');dire('Enregistrement en cours');consigne()};
+function arret(){if(!log)return;log=null;mr.stop();verrou?.release?.();$('rec').textContent='Refaire une prise';document.body.classList.remove('filme');$('prise').disabled=false;$('rec').classList.remove('on');$('guide').textContent='Préparation du fichier…'}
 const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
 const crc=b=>{let c=-1;for(let i=0;i<b.length;i++)c=table[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
 function zip(fs){const out=[],cd=[];let pos=0;const e=new TextEncoder;
@@ -70,7 +96,7 @@ function zip(fs){const out=[],cd=[];let pos=0;const e=new TextEncoder;
 async function termine(L,video,ext){
  const d=(L.recorderStop-L.start)/1000,m=L.motion,trous=m.slice(1).map((x,i)=>x[0]-m[i][0]),trou=trous.length?Math.max(...trous):0;
  L.resume={duree_s:d,motion_hz:m.length/d,images_s:L.frames.length/d,plus_grand_trou_ms:trou};
- const nom=`capture_${L.zone}_${L.position}_${L.lumiere}_${L.date.slice(0,19).replace(/[:T]/g,'-')}`;
+ const nom=`capture_${L.geste}_${L.zone}_${L.position}_${L.lumiere}_${L.date.slice(0,19).replace(/[:T]/g,'-')}`;
  resultat=new File([zip([['video.'+ext,new Uint8Array(await video.arrayBuffer())],['capteurs.json',new TextEncoder().encode(JSON.stringify(L))]])],nom+'.zip',{type:'application/zip'});
  const bon=m.length/d>45&&trou<100&&L.frames.length/d>20&&m.some(x=>x[3]&&x[3][0]!=null)&&m.some(x=>x[4]&&x[4][0]!=null);
  $('guide').textContent=bon?'Prise correcte':'Prise à refaire';$('save').hidden=false;
